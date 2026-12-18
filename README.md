@@ -1,34 +1,59 @@
+# Trefle
 
+[![CI](https://github.com/treflehq/trefle-api/actions/workflows/ci.yml/badge.svg)](https://github.com/treflehq/trefle-api/actions/workflows/ci.yml) [![Latest tag](https://img.shields.io/github/v/tag/treflehq/trefle-api?sort=semver)](https://github.com/treflehq/trefle-api/tags) [![License: AGPL v3](https://img.shields.io/github/license/treflehq/trefle-api)](LICENSE.md)
 
+Trefle is a free botanical REST API: search and query plant species, their
+taxonomy, distributions, traits and images. This repository holds the API, the
+public website ([trefle.io](https://trefle.io)) and the admin back-office.
 
-# The Trefle REST API & website
+- Documentation: [docs.trefle.io](https://docs.trefle.io) (guides) and
+  [docs.trefle.io/reference](https://docs.trefle.io/reference) (OpenAPI reference)
+- Bugs and ideas: [issues](https://github.com/treflehq/trefle-api/issues)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 
-[🌎 Website](https://trefle.io)  •  [🚀 Getting started](https://docs.trefle.io)  •  [📖 API Documentation](https://docs.trefle.io/reference)  •  [💡 Ideas and features](https://github.com/orgs/treflehq/projects/3)  •  [🐛 Issues](https://github.com/orgs/treflehq/projects/2)
+## Stack
 
-[![CI](https://github.com/treflehq/trefle-api/actions/workflows/ci.yml/badge.svg)](https://github.com/treflehq/trefle-api/actions/workflows/ci.yml) [![License: AGPL v3](https://img.shields.io/github/license/treflehq/trefle-api)](LICENSE.md) [![Latest release](https://img.shields.io/github/v/release/treflehq/trefle-api)](https://github.com/treflehq/trefle-api/releases)
+Rails 8.1 on Ruby 3.4, PostgreSQL, Redis and Sidekiq, Memcached, OpenSearch
+(Searchkick), React for the admin bundle. The OpenAPI spec is generated from the
+request specs (rswag) and served at `/api/v1/openapi.yaml`.
 
-[![View performance data on Skylight](https://badges.skylight.io/status/nz7MAOv6K6ra.svg)](https://oss.skylight.io/app/applications/nz7MAOv6K6ra) [![View performance data on Skylight](https://badges.skylight.io/rpm/nz7MAOv6K6ra.svg)](https://oss.skylight.io/app/applications/nz7MAOv6K6ra) [![View performance data on Skylight](https://badges.skylight.io/problem/nz7MAOv6K6ra.svg)](https://oss.skylight.io/app/applications/nz7MAOv6K6ra) [![View performance data on Skylight](https://badges.skylight.io/typical/nz7MAOv6K6ra.svg)](https://oss.skylight.io/app/applications/nz7MAOv6K6ra)
+Data acquisition (crawlers and dataset readers) lives in a separate private
+repository. This one boots and passes its test suite without it.
 
-## What is Trefle?
+## Running it locally
 
-🍀 Trefle is a botanical JSON REST API for plants species, allowing you to search and query over all the registered species, and build the next gardening apps and farming robots.
+```bash
+cp .env.local.example .env.local   # then fill in PG_USERNAME, DEVISE_JWT_SECRET_KEY, REDIS_URL...
+bundle install && yarn install
+bin/rails db:prepare
+bin/dev                            # Rails server + admin JS bundle in watch mode
+```
 
-## Why this repo?
+Tests and lint, the same gates as CI:
 
-The purpose of this repository is:
-- To offer an accessible channel to collect issues and ideas.
-- To show our public roadmap, the current topics and features to come.
+```bash
+bundle exec rspec
+bundle exec rubocop
+bundle exec brakeman -q
+```
 
-## How to contribute?
+The suite needs PostgreSQL, Redis and OpenSearch running. Releases and
+deployment are described in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-### 🚨 There is a bug
+## Reference documents
 
-[Please create a new bug report!](https://github.com/treflehq/trefle-api/issues/new?assignees=&labels=&template=bug_report.md&title=) We will look at it, make sure it's not a duplicate, then it will go into our [Issues board](https://github.com/orgs/treflehq/projects/2)
+- [TAXONOMY.md](TAXONOMY.md): which source decides plant names, and how names are written.
+- [CORRECTION_SPECS.md](CORRECTION_SPECS.md): the fields a community correction can change.
+- [DEPLOYMENT.md](DEPLOYMENT.md): release, canary, switch and rollback.
 
-### 💡 I have a feature idea
+## Licences and citation
 
-[Please create a new feature request!](https://github.com/treflehq/trefle-api/issues/new?assignees=&labels=&template=feature_request.md&title=) We will look at it, make sure it's not a duplicate, then it will go into our [Ideas and features board](https://github.com/orgs/treflehq/projects/3)
+The code is licensed under the [AGPL-3.0](LICENSE.md). The compiled database is
+published under CC BY 4.0: see [trefle.io/terms](https://trefle.io/terms) and
+[CITATION.cff](CITATION.cff) for how to credit it.
 
-## Deployment
+## Supporting Trefle
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the release/canary/switch/rollback runbook.
+Trefle runs on donated time and paid servers. If it is useful to you, you can
+[sponsor it on GitHub](https://github.com/sponsors/treflehq) or see
+[trefle.io/donate](https://trefle.io/donate).
