@@ -108,3 +108,6 @@ scripts/truncate-and-restore-sql.sh
 spec/workers/crawlers
 spec/lib/crawlers
 spec/fixtures/try
+
+# Maintainer roadmap, kept local
+ROADMAP.md

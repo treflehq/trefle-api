@@ -8,7 +8,6 @@ public website ([trefle.io](https://trefle.io)) and the admin back-office.
 
 - Documentation: [docs.trefle.io](https://docs.trefle.io) (guides) and
   [docs.trefle.io/reference](https://docs.trefle.io/reference) (OpenAPI reference)
-- Roadmap: [ROADMAP.md](ROADMAP.md)
 - Bugs and ideas: [issues](https://github.com/treflehq/trefle-api/issues)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 
