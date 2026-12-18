@@ -50,7 +50,7 @@
     "babel-loader/find-cache-dir/make-dir/semver": "^6.3.1",
     "css-loader/semver": "^7.5.2",
     "file-loader/loader-utils/json5": "^2.2.3",
-    "webpack-cli/cross-spawn": "^7.0.5",
+    "webpack-cli/cross-spawn": "^7.1.2",
     "babel-loader/schema-utils/ajv": "^8.18.0",
     "babel-loader/schema-utils/ajv-formats/ajv": "^8.18.0",
     "webpack/minimizer-webpack-plugin/schema-utils/ajv-formats/ajv": "^8.18.0",
