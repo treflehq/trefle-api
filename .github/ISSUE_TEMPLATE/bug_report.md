@@ -1,27 +1,17 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something in the API or on trefle.io does not work as documented
 title: ''
 labels: bug
 assignees: lambda2
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Request**
+The URL or page, and the parameters you sent (remove your token).
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**What you got**
+The response or the behaviour you saw.
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
-
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
-
-**Additional context**
-Add any other context about the problem here.
+**What you expected**
+And, if you can, the documentation page that says so.

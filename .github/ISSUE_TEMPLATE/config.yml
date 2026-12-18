@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wrong data on one plant
+    url: https://docs.trefle.io/docs/guides/reporting-errors
+    about: Send a correction through the API or the website instead of an issue.

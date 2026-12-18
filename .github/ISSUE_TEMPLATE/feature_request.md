@@ -1,20 +1,17 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest a field, a filter, an endpoint or a data source
 title: ''
 labels: enhancement
 assignees: lambda2
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**What you are building**
+The app or the use case, in a sentence or two.
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+**What is missing**
+The data or the behaviour you need, and why the current API does not cover it.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
-
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Where the data could come from**
+For a new field: a source that publishes it under an open licence, if you know one.
