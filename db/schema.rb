@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_14_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -326,7 +326,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_14_150000) do
     t.datetime "updated_at", precision: nil, null: false
     t.integer "main_species_id"
     t.boolean "complete_data"
-    t.boolean "vegetable", default: false, null: false
+    t.boolean "vegetable"
     t.text "observations"
     t.integer "species_count"
     t.integer "completion_ratio"

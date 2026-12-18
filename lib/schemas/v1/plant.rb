@@ -19,7 +19,7 @@ module Schemas
           family_common_name: { type: :string, nullable: true }, # "Pine family",
           genus_id: { type: :integer }, # 4,
           main_species_id: { type: :integer, nullable: true }, # 101131,
-          vegetable: { type: :boolean, nullable: true }, # false,
+          vegetable: { type: :boolean, nullable: true, description: 'Is the main species a vegetable? `null` means unknown.' },
           # vegetable_category: { type: :string, nullable: true }, # null,
           observations: { type: :string, nullable: true }, # "SW. Canada to N. California",
           image_url: { type: :string, nullable: true, description: 'A main image url of the plant' },

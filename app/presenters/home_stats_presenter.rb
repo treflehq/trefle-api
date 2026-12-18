@@ -33,10 +33,9 @@ class HomeStatsPresenter
     hardiness_zone IS NOT NULL
   SQL
 
-  # `edible` is excluded on purpose: it's a derived column (traits.yml has it
-  # under category: derived, outside the counted completion categories) that
-  # a Species callback always sets to true/false from vegetable/edible_part,
-  # so it is never actually null and would make every species "complete".
+  # `edible` is left out: it is derived from vegetable/edible_part
+  # (Species#edibility, traits.yml category: derived), so it adds nothing.
+  # vegetable counts when set; since #351 an unverified false is null.
   EDIBILITY_AND_USES_SQL = <<~SQL.squish
     vegetable IS NOT NULL OR edible_part != 0 OR toxicity IS NOT NULL
   SQL

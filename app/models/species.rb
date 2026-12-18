@@ -466,7 +466,10 @@ class Species < ApplicationRecord
     self.common_name = common_name&.capitalize if common_name
     self.family_name = genus&.family&.name
     self.family_common_name = genus&.family&.common_name
-    self.edible = (vegetable || edible_part&.any?)
+    # A cache of #edibility for ordering and the admin; filter, search and
+    # payload read the definition itself, so a write that skips this callback
+    # cannot make them disagree (#351).
+    self.edible = edibility
 
     self.minimum_temperature_deg_c = Temperature.from_fahrenheit(minimum_temperature_deg_f).celsius&.to_i if minimum_temperature_deg_f
 
@@ -494,6 +497,17 @@ class Species < ApplicationRecord
 
     Rails.logger.debug("[current_completion_percentage] #{complete} complete fields over #{fields.length} fields")
     ((complete.to_f / fields.length) * 100).to_i
+  end
+
+  # Edibility has one definition (#351): true when a part is recorded as
+  # edible or the species is a vegetable, nil when nothing says either way.
+  # false is reserved for a sourced negative, a fact saying "not edible",
+  # which no source asserts yet: absence of evidence is not served as false.
+  # EDIBLE_SQL is the same test for the filters.
+  EDIBLE_SQL = '(species.edible_part <> 0 OR species.vegetable IS TRUE)'.freeze
+
+  def edibility
+    true if edible_part&.any? || vegetable
   end
 
   def update_completion_ratio!

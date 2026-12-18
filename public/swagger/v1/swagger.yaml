@@ -6258,6 +6258,7 @@ components:
         vegetable:
           type: boolean
           nullable: true
+          description: Is the main species a vegetable? `null` means unknown.
         observations:
           type: string
           nullable: true
@@ -6527,11 +6528,15 @@ components:
         edible:
           type: boolean
           nullable: true
-          description: Is the species edible?
+          description: Is the species edible? `true` when an edible part is recorded
+            or the species is a vegetable; `null` when nothing is known, which is
+            not a "no". `false` is kept for a sourced statement that the species is
+            not edible; none is recorded yet.
         vegetable:
           type: boolean
           nullable: true
-          description: Is the species a vegetable?
+          description: Is the species a vegetable? `null` means unknown; `false` is
+            only served when a source says so.
         observations:
           type: string
           nullable: true

@@ -20,7 +20,7 @@
 #  sources_count           :integer          default(0), not null
 #  species_count           :integer
 #  status                  :string(255)
-#  vegetable               :boolean          default(FALSE), not null
+#  vegetable               :boolean
 #  year                    :integer
 #  created_at              :datetime
 #  updated_at              :datetime         not null
