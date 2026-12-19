@@ -9,7 +9,21 @@ module Sortable
         dir = value.to_s.underscore.strip == 'desc' ? :desc : :asc
         [key&.to_s&.strip&.downcase&.to_sym, dir]
       end.to_h
-      results.order(sort_hash.merge(id: :asc))
+      results.order(*sort_hash.map {|key, dir| sort_node(key, dir) }, id: :asc)
+    end
+
+    # Columns where NULL means "unknown" and must not lead a descending sort,
+    # which Postgres would otherwise do (NULLS FIRST is its DESC default).
+    def nulls_last_sort_fields
+      []
+    end
+
+    private
+
+    def sort_node(key, dir)
+      return { key => dir } unless dir == :desc && nulls_last_sort_fields.include?(key.to_s)
+
+      arel_table[key].desc.nulls_last
     end
   end
 end

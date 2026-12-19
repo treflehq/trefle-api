@@ -77,6 +77,7 @@ module Search
         fruit_color: fruit_color.to_a,
         foliage_color: foliage_color.to_a,
         edible_part: edible_part.to_a,
+        edible: edibility, # the definition, not the cached column (#351)
 
         synonyms: synonyms.pluck(:name).uniq,
         distributions: distributions,

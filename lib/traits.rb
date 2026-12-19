@@ -62,7 +62,7 @@ module Traits
         # part: a foraged thistle has no row spacing.
         species.vegetable.present?
       when 'edible_or_vegetable'
-        (species.vegetable || species.edible || species.edible_part&.any?).present?
+        species.edibility.present?
       else
         true
       end

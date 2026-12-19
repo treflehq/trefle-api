@@ -68,11 +68,12 @@ describe 'Filter/order/range key validation', type: :request do
     # TestSeeds.seed! (spec/rails_helper.rb) loads a shared botanic dataset once per
     # suite, so the table already holds other edible/non-edible species. Scope every
     # query down to these two fixtures by scientific_name instead of asserting on the
-    # bare total. `edible` isn't settable directly -- Species#complete_cache_fields
-    # derives it from `vegetable`/`edible_part` on save (app/models/species.rb:321).
+    # bare total. `edible` isn't settable directly -- it is Species#edibility,
+    # derived from `vegetable`/`edible_part`. An unsourced vegetable: false says
+    # nothing about edibility, so that species is unknown, not inedible (#351).
     let!(:edible_species) { create(:species, vegetable: true) }
-    let!(:non_edible_species) { create(:species, vegetable: false) }
-    let(:fixture_names) { [edible_species.scientific_name, non_edible_species.scientific_name].join(',') }
+    let!(:unknown_species) { create(:species, vegetable: false) }
+    let(:fixture_names) { [edible_species.scientific_name, unknown_species.scientific_name].join(',') }
 
     %w[true yes 1 on TRUE Yes On].each do |token|
       it "treats #{token.inspect} as truthy" do
@@ -83,12 +84,14 @@ describe 'Filter/order/range key validation', type: :request do
       end
     end
 
+    # No source says "not edible" yet, so a falsy filter matches nothing; above
+    # all, not the species nothing is known about.
     %w[false no 0 off FALSE No Off].each do |token|
       it "treats #{token.inspect} as falsy" do
         body = get_json('/api/v1/species', filter: { edible: token, scientific_name: fixture_names })
 
         expect(response).to have_http_status(:success)
-        expect(body['data'].map {|s| s['id'] }).to eq([non_edible_species.id])
+        expect(body['data']).to eq([])
       end
     end
 
