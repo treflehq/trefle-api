@@ -178,8 +178,13 @@ module Schemas
               description: 'The plant edible part(s), if any.'
             }, # "stems",
 
-            edible: { type: :boolean, nullable: true, description: 'Is the species edible?' },
-            vegetable: { type: :boolean, nullable: true, description: 'Is the species a vegetable?' },
+            edible: { type: :boolean, nullable: true,
+                      description: 'Is the species edible? `true` when an edible part is recorded or the species is a ' \
+                                   'vegetable; `null` when nothing is known, which is not a "no". `false` is kept for a ' \
+                                   'sourced statement that the species is not edible; none is recorded yet.' },
+            vegetable: { type: :boolean, nullable: true,
+                         description: 'Is the species a vegetable? `null` means unknown; `false` is only served when a ' \
+                                      'source says so.' },
             observations: { type: :string, nullable: true, description: 'Some habit observations on the species' },
 
             images: images_schema,

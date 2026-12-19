@@ -211,8 +211,9 @@ class SpeciesSerializer < BaseSerializer
     render_flag(:edible_part)
   end
 
+  # Species#edibility: true or null, never an unsourced false (#351).
   def edible
-    object.edible_part&.any? || object.vegetable
+    object.edibility
   end
 
   # def propagated_by

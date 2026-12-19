@@ -146,7 +146,7 @@ class Explore::SpeciesController < Explore::ExploreController
     scope = scope.where(rank: current_rank) if current_rank
     scope = scope.where(family_name: current_family) if current_family
     scope = scope.where.not(main_image_url: nil) if current_flags.include?('images')
-    scope = scope.where(edible: true) if current_flags.include?('edible')
+    scope = scope.filter_by_edible([true]) if current_flags.include?('edible')
     scope = scope.where(vegetable: true) if current_flags.include?('vegetable')
     scope
   end

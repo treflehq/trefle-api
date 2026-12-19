@@ -110,6 +110,19 @@ module Scopes
       #     where.not(edible_part: [0, nil])
       #   end
       # }
+      # filter[edible] tests Species#edibility's definition, not the stored
+      # column, so the filter and the payload agree on every record (#351).
+      # No species is edible: false until a source asserts it.
+      scope :filter_by_edible, lambda {|values|
+        conditions = [*values].uniq.map do |value|
+          case value
+          when true then ::Species::EDIBLE_SQL
+          when nil then "NOT #{::Species::EDIBLE_SQL}"
+          else 'FALSE'
+          end
+        end
+        conditions.empty? ? none : where(conditions.join(' OR '))
+      }
       scope :filter_not_by_image_url, ->(_v) { where.not(FIELD_ALIASES['image_url'] => nil) }
 
       # Ranges: `range[field]=min,max`, inclusive on both sides, either side
@@ -129,7 +142,7 @@ module Scopes
       # plants
       scope :plants, -> { where(main_species_id: nil) }
       scope :vegetable, ->(_v) { where(vegetable: true) }
-      scope :edible, ->(_v) { where.not(edible_part: [0, nil]) }
+      scope :edible, ->(_v) { filter_by_edible([true]) }
 
     end
   end
