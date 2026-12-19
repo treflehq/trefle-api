@@ -48,6 +48,12 @@ RSpec.describe 'Species edibility', type: :request do
     expect(forage.search_data[:edible]).to be(true)
   end
 
+  it 'keeps the edible species first on order[edible]=desc, the unknown ones after' do
+    ids = get_json('/api/v1/species', filter: { scientific_name: names }, order: { edible: 'desc' })['data'].map {|s| s['id'] }
+
+    expect(ids.last).to eq(unknown.id)
+  end
+
   it 'caches the definition on save, true or null' do
     expect(unknown.reload.edible).to be_nil
     expect(crop.reload.edible).to be(true)

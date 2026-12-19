@@ -510,6 +510,12 @@ class Species < ApplicationRecord
     true if edible_part&.any? || vegetable
   end
 
+  # Unknown edibility is NULL since #351: order[edible]=desc keeps the edible
+  # species first, as it did when the unknowns were false.
+  def self.nulls_last_sort_fields
+    %w[edible]
+  end
+
   def update_completion_ratio!
     self.completion_ratio = current_completion_percentage
     self.complete_data = (completion_ratio > 50)
