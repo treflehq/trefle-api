@@ -118,16 +118,54 @@ RSpec.describe Checks do
   end
 
   describe Checks::SpeciesDuplicates do
-    it 'destroys the duplicate carrying the longer name' do
-      keeper = species
-      duplicate = Species.friendly.find('abies-sylvestris')
-      duplicate.update_columns(token: 'duplicated-token')
-      keeper.update_columns(token: 'duplicated-token')
+    let(:duplicate) { Species.friendly.find('abies-sylvestris') }
 
-      described_class.run(keeper.id)
+    before do
+      duplicate.update_columns(token: species.token)
+    end
 
-      expect(Species.exists?(keeper.id)).to be(true)
-      expect(Species.exists?(duplicate.id)).to be(false)
+    it 'reports the pair on the newer record and destroys nothing' do
+      older, newer = [species, duplicate].sort_by(&:id)
+
+      expect { described_class.report_all }.to change(RecordCorrection, :count).by(1)
+
+      warning = RecordCorrection.find_by!(warning_type: 'Checks::SpeciesDuplicates')
+      expect(warning.record).to eq(newer)
+      expect(warning.notes).to include("##{older.id}")
+      expect(Species.exists?(older.id)).to be(true)
+      expect(Species.exists?(newer.id)).to be(true)
+    end
+
+    it 'does not file the same pair twice' do
+      described_class.report_all
+
+      expect { described_class.report_all }.not_to change(RecordCorrection, :count)
+    end
+
+    it 'does not report again a pair a person rejected' do
+      described_class.report_all
+      RecordCorrection.find_by!(warning_type: 'Checks::SpeciesDuplicates').update!(change_status: :rejected)
+
+      expect { described_class.report_all }.not_to change(RecordCorrection, :count)
+    end
+
+    it 'refuses to be accepted, so a merge stays manual' do
+      described_class.report_all
+      warning = RecordCorrection.find_by!(warning_type: 'Checks::SpeciesDuplicates')
+
+      expect { warning.accept! }.not_to change(Species, :count)
+      expect(warning.reload).to be_pending_change_status
+      expect(warning.notes).to include('merged by hand')
+    end
+
+    it 'resolves the report once the twin is gone' do
+      described_class.report_all
+      older, newer = [species, duplicate].sort_by(&:id)
+      older.update_columns(token: 'something-else')
+
+      described_class.run(newer.id)
+
+      expect(RecordCorrection.find_by!(warning_type: 'Checks::SpeciesDuplicates')).to be_accepted_change_status
     end
   end
 end

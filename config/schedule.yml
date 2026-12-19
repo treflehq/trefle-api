@@ -20,6 +20,11 @@ checks_sweep:
   class: "ChecksSweepWorker"
   queue: checks
 
+species_duplicates:
+  cron: "45 3 * * *" # daily: one query over the whole table, reports only
+  class: "SpeciesDuplicatesWorker"
+  queue: checks
+
 check_species_images:
   cron: "0 0 */7 * *" # At 00:00 on every 7th day-of-month.
   class: "Migrators::ImagesFixerWorker"
