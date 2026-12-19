@@ -1,6 +1,11 @@
 module Checks
   USER = User.find_by_email('andre@trefle.io')
 
+  # What a check's #run returns when it could not reach a verdict (a source
+  # out of reach, a name no reference knows). Unlike nil, it leaves an open
+  # warning open.
+  UNCHECKED = :unchecked
+
   class Check
 
     attr_reader :species, :existing_check

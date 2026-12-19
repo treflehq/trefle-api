@@ -188,6 +188,6 @@ RSpec.describe Checks::FactDivergence do
   end
 
   it 'is part of the checks run for every species' do
-    expect(Checks.run_all(species.id).length).to eq(5)
+    expect(Checks.run_all(species.id).length).to eq(6)
   end
 end

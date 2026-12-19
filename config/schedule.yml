@@ -20,6 +20,11 @@ checks_sweep:
   class: "ChecksSweepWorker"
   queue: checks
 
+name_acceptance_sweep:
+  cron: "30 * * * *" # hourly, 200 species no reference holds locally, asked of POWO then GBIF
+  class: "NameAcceptanceSweepWorker"
+  queue: checks
+
 species_duplicates:
   cron: "45 3 * * *" # daily: one query over the whole table, reports only
   class: "SpeciesDuplicatesWorker"

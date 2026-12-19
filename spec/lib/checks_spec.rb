@@ -89,31 +89,135 @@ RSpec.describe Checks do
   end
 
   describe Checks::NameAcceptance do
-    it 'flags a name unknown to both POWO and GBIF for deletion' do
-      allow(Resolver::Powo).to receive(:resolve_hash).and_return(nil)
-      allow(Resolver::Gbif).to receive(:resolve_hash).and_return(nil)
+    let(:powo_url) { %r{\Ahttps://powo\.science\.kew\.org/api/2/search} }
+    let(:gbif_match_url) { %r{\Ahttps://api\.gbif\.org/v1/species/match} }
 
-      expect { described_class.run(species.id) }.to change(RecordCorrection, :count).by(1)
-      expect(RecordCorrection.find_by(warning_type: 'Checks::NameAcceptance')).to be_deletion_change_type
+    def link_to(slug)
+      source = ForeignSource.find_by('lower(slug) = ?', slug) || ForeignSource.create!(name: slug.upcase, slug: slug, url: 'https://example.org')
+      ForeignSourcesPlant.create!(record: species, foreign_source: source, fid: "#{slug}-#{species.id}")
     end
 
-    it 'suggests the accepted POWO name when it differs' do
-      allow(Resolver::Powo).to receive(:resolve_hash).and_return(
-        scientific_name: 'Abies nordmanniana', rank: 'species', author: 'Spach', source_powo: '123-1'
-      )
-      allow(Resolver::Gbif).to receive(:resolve_hash).and_return(nil)
-
-      expect { described_class.run(species.id) }.to change(RecordCorrection, :count).by(1)
-
-      warning = RecordCorrection.find_by(warning_type: 'Checks::NameAcceptance')
-      expect(warning.notes).to include('Abies nordmanniana')
-      expect(warning).to be_external_source_type
+    def powo_answers(*results)
+      stub_request(:get, powo_url).to_return(status: 200, body: { results: results }.to_json, headers: { 'Content-Type' => 'application/json' })
     end
 
-    it 'does nothing when POWO agrees with our name' do
-      allow(Resolver::Powo).to receive(:resolve_hash).and_return(scientific_name: 'Abies alba')
+    def gbif_answers(body)
+      stub_request(:get, gbif_match_url).to_return(status: 200, body: body.to_json, headers: { 'Content-Type' => 'application/json' })
+    end
 
-      expect { described_class.run(species.id) }.not_to change(RecordCorrection, :count)
+    def warning
+      RecordCorrection.find_by(warning_type: 'Checks::NameAcceptance')
+    end
+
+    context 'with a species linked to WCVP' do
+      before { link_to('powo') }
+
+      it 'trusts an accepted status, without a request' do
+        species.update_columns(status: Species.statuses[:accepted])
+
+        expect { described_class.run(species.id) }.not_to change(RecordCorrection, :count)
+      end
+
+      it 'reports a status the reference does not accept' do
+        species.update_columns(status: Species.statuses[:doubtful])
+
+        expect { described_class.run(species.id) }.to change(RecordCorrection, :count).by(1)
+        expect(warning.notes).to include('status: doubtful')
+        expect(warning).to be_update_change_type
+      end
+
+      it 'names the accepted species that holds our name as a synonym' do
+        holder = Species.friendly.find('abies-sylvestris')
+        holder.update_columns(status: Species.statuses[:accepted])
+        Synonym.create!(record: holder, name: species.scientific_name)
+        species.update_columns(status: Species.statuses[:rejected])
+
+        described_class.run(species.id)
+
+        expect(warning.notes).to include("##{holder.id}")
+      end
+
+      it 'leaves an unknown status unchecked' do
+        species.update_columns(status: Species.statuses[:unknown])
+
+        expect { described_class.run(species.id) }.not_to change(RecordCorrection, :count)
+      end
+
+      it 'refuses to be accepted: a rename or a merge is done by hand' do
+        species.update_columns(status: Species.statuses[:doubtful])
+        described_class.run(species.id)
+
+        expect { warning.accept! }.not_to(change { species.reload.attributes })
+        expect(warning.reload).to be_pending_change_status
+        expect(warning.notes).to include('by hand')
+      end
+    end
+
+    context 'with a species no reference holds locally' do
+      it 'stays local in the sweep of every check: no request, no report' do
+        expect { Checks.run_all(species.id) }.not_to change(RecordCorrection, :count)
+        expect(a_request(:get, powo_url)).not_to have_been_made
+      end
+
+      it 'does nothing when POWO has our exact name as accepted' do
+        powo_answers({ name: species.scientific_name, accepted: true, kingdom: 'Plantae', fqId: 'urn:1' })
+
+        expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+      end
+
+      it 'reports the accepted name POWO gives for a synonym' do
+        powo_answers({ name: species.scientific_name, accepted: false, kingdom: 'Plantae', fqId: 'urn:2',
+                       synonymOf: { name: 'Abies nordmanniana', accepted: true } })
+
+        described_class.run(species.id, remote: true)
+
+        expect(warning.notes).to include('POWO').and include('Abies nordmanniana')
+        expect(warning).to be_external_source_type
+        expect(warning.source_reference).to include('urn:2')
+      end
+
+      it 'ignores a POWO hit that is not our name, then asks GBIF' do
+        powo_answers({ name: "#{species.scientific_name} subsp. other", accepted: true, kingdom: 'Plantae', fqId: 'urn:3' })
+        gbif_answers(matchType: 'EXACT', kingdom: 'Plantae', canonicalName: species.scientific_name, status: 'ACCEPTED', usageKey: 1)
+
+        expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+        expect(a_request(:get, gbif_match_url)).to have_been_made
+      end
+
+      it 'reports the accepted name GBIF gives for a synonym' do
+        powo_answers
+        gbif_answers(matchType: 'EXACT', kingdom: 'Plantae', canonicalName: species.scientific_name, status: 'SYNONYM', usageKey: 5, acceptedUsageKey: 6)
+        stub_request(:get, 'https://api.gbif.org/v1/species/6')
+          .to_return(status: 200, body: { canonicalName: 'Abies nordmanniana' }.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        described_class.run(species.id, remote: true)
+
+        expect(warning.notes).to include('GBIF').and include('Abies nordmanniana')
+      end
+
+      it 'files nothing, and never a deletion, for a name neither source knows' do
+        powo_answers
+        gbif_answers(matchType: 'NONE')
+
+        expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+      end
+
+      it 'leaves the species unchecked, and an open report open, when POWO is out of reach' do
+        species.update_columns(status: Species.statuses[:doubtful])
+        link = link_to('powo')
+        described_class.run(species.id)
+        link.destroy!
+        stub_request(:get, powo_url).to_return(status: 503)
+
+        expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+        expect(warning.reload).to be_pending_change_status
+      end
+
+      it 'treats a timeout as out of reach' do
+        stub_request(:get, powo_url).to_timeout
+
+        expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+      end
     end
   end
 
