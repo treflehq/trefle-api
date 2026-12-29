@@ -8,6 +8,7 @@ module Checks
   # The species no reference holds locally (about 27,700 on the 2026-11-02
   # copy) are asked of POWO, then GBIF, by NameAcceptanceSweepWorker at its
   # own pace (remote: true). From Checks.run_all they are left unchecked.
+  # POWO out of reach, GBIF is asked alone.
   #
   # The check only reports. A name absent from POWO and GBIF is not proof
   # of a bad name, so it never files a deletion; a source it cannot reach
@@ -75,7 +76,7 @@ module Checks
     def remote_verdict(remote)
       return UNCHECKED unless remote
 
-      answer = Lookup::Powo.call(@species.scientific_name) || Lookup::Gbif.call(@species.scientific_name)
+      answer = powo_or_unreachable || Lookup::Gbif.call(@species.scientific_name)
       if answer.nil?
         log("'#{@species.scientific_name}' is in neither POWO nor GBIF, left unchecked")
         return UNCHECKED
@@ -91,6 +92,16 @@ module Checks
     rescue Unavailable => e
       log("unchecked, a source could not be reached: #{e.message}")
       UNCHECKED
+    end
+
+    # POWO out of reach (it answered 403 to the cluster on 2026-12-29) must
+    # not leave GBIF unasked, nor count as an answer: GBIF decides alone, and
+    # if it does not know the name either, the species stays unchecked.
+    def powo_or_unreachable
+      Lookup::Powo.call(@species.scientific_name)
+    rescue Unavailable => e
+      log("POWO could not be reached, asking GBIF only: #{e.message}")
+      nil
     end
 
     def source_name(answer)

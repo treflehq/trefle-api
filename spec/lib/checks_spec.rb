@@ -202,12 +202,13 @@ RSpec.describe Checks do
         expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
       end
 
-      it 'leaves the species unchecked, and an open report open, when POWO is out of reach' do
+      it 'leaves the species unchecked, and an open report open, when POWO and GBIF are out of reach' do
         species.update_columns(status: Species.statuses[:doubtful])
         link = link_to('powo')
         described_class.run(species.id)
         link.destroy!
         stub_request(:get, powo_url).to_return(status: 503)
+        stub_request(:get, gbif_match_url).to_return(status: 503)
 
         expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
         expect(warning.reload).to be_pending_change_status
@@ -215,8 +216,36 @@ RSpec.describe Checks do
 
       it 'treats a timeout as out of reach' do
         stub_request(:get, powo_url).to_timeout
+        stub_request(:get, gbif_match_url).to_timeout
 
         expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+      end
+
+      context 'when POWO refuses the request' do
+        before { stub_request(:get, powo_url).to_return(status: 403) }
+
+        it 'asks GBIF, and reports what GBIF says' do
+          gbif_answers(matchType: 'EXACT', kingdom: 'Plantae', canonicalName: species.scientific_name, status: 'SYNONYM', usageKey: 5, acceptedUsageKey: 6)
+          stub_request(:get, 'https://api.gbif.org/v1/species/6')
+            .to_return(status: 200, body: { canonicalName: 'Abies nordmanniana' }.to_json, headers: { 'Content-Type' => 'application/json' })
+
+          described_class.run(species.id, remote: true)
+
+          expect(warning.notes).to include('GBIF').and include('Abies nordmanniana')
+        end
+
+        it 'files nothing on POWO alone: a name GBIF does not know stays unchecked' do
+          gbif_answers(matchType: 'NONE')
+
+          expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+        end
+
+        it 'files nothing when GBIF accepts the name' do
+          gbif_answers(matchType: 'EXACT', kingdom: 'Plantae', canonicalName: species.scientific_name, status: 'ACCEPTED', usageKey: 1)
+
+          expect { described_class.run(species.id, remote: true) }.not_to change(RecordCorrection, :count)
+          expect(a_request(:get, gbif_match_url)).to have_been_made
+        end
       end
     end
   end
