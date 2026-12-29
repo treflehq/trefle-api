@@ -67,6 +67,11 @@ class User < ApplicationRecord
     pattern = "%#{sanitize_sql_like(query.to_s.strip)}%"
     where(SEARCHABLE_COLUMNS.map {|column| "users.#{column} ILIKE :pattern" }.join(' OR '), pattern: pattern)
   }
+  # The account_type of the accounts automated agents submit corrections from,
+  # set in the admin: the site does not count what they file as contributions.
+  AUTOMATED_ACCOUNT_TYPE = 'data'.freeze
+  scope :automated, -> { where(account_type: AUTOMATED_ACCOUNT_TYPE) }
+
   scope :with_token, ->(token) { where(token: token.to_s.strip) }
 
   before_create :assign_token

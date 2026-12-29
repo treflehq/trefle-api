@@ -35,8 +35,13 @@ class RecordCorrection < ApplicationRecord
   scope :status, ->(s) { where(change_status: s) }
   # Filed by a person, through the site or the API: a correction carries no
   # warning_type, a report carries 'report'. The checks and audits always set
-  # their class name there.
-  scope :from_people, -> { where(warning_type: [nil, 'report']) }
+  # their class name there. The accounts automated agents file from
+  # (User::AUTOMATED_ACCOUNT_TYPE) are not people either; an anonymous
+  # correction is (hence the NULL, which a bare NOT IN would drop).
+  scope :from_people, lambda {
+    filed = where(warning_type: [nil, 'report'])
+    filed.where(user_id: nil).or(filed.where.not(user_id: User.automated.select(:id)))
+  }
   # Ex:- scope :active, -> {where(:active => true)}
 
   include Filterable
