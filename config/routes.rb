@@ -53,6 +53,12 @@ Rails.application.routes.draw do
       end
 
       resources :record_corrections, path: 'corrections', only: %i[index show] do
+        # PATCH only: `resources ... only: :update` would also open PUT.
+        patch '/', action: :update, on: :member
+        # Declared before the two-segment create route below, which would
+        # otherwise read /corrections/12/accept as a record type and an id.
+        post :accept, on: :member
+        post :reject, on: :member
         post '/:record_type/:record_id', to: 'record_corrections#create', on: :collection
         get :mine, to: 'record_corrections#index', on: :collection, mine: true
       end

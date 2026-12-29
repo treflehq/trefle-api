@@ -73,13 +73,13 @@ module Ingester
     # that simply omits the name is not one — that used to silently wipe
     # author, bibliography and rank on every such call.
     #
-    # A community correction is the other way round: the disagreement *is*
-    # the correction, decided by a human, so the record is renamed (#417).
+    # An accepted correction is the other way round: the disagreement *is* the
+    # correction, so the record is renamed (#417).
     def override_names!
       return unless @species
       return if @data[:scientific_name].blank?
       return if @data[:scientific_name] == @species.scientific_name
-      return rename! if community?
+      return rename! if correction?
 
       @data[:scientific_name] = @species&.scientific_name
       @data[:genus_name] = @species&.genus_name
@@ -89,8 +89,11 @@ module Ingester
       @data[:bibliography] = nil
     end
 
-    def community?
-      @source == 'community'
+    # The sources an accepted RecordCorrection is ingested under.
+    CORRECTION_SOURCES = %w[community data].freeze
+
+    def correction?
+      CORRECTION_SOURCES.include?(@source)
     end
 
     # The genus follows the new name, the rank follows its structure unless
@@ -272,7 +275,8 @@ module Ingester
         saved: @species&.persisted?,
         changes: changes || @species&.saved_changes,
         valid: @species&.valid?,
-        errors: @species&.errors&.full_messages
+        errors: @species&.errors&.full_messages,
+        refused: @refused || {}
       }
     end
 
@@ -312,6 +316,9 @@ module Ingester
       source = detected_source
       source_record_id = source_record_id_for(source)
       facts = []
+      # { attribute => why the value sent was not assigned }, for the callers
+      # that must not report a value as written when it was not.
+      @refused = {}
 
       @species.changes.slice(*Traits.arbitrated_fields).each do |attr, (old_value, new_value)|
         next if new_value.nil?
@@ -323,6 +330,7 @@ module Ingester
         rejection = rejection_reason(attr, new_value)
         if rejection
           @species.send("#{attr}=", old_value)
+          @refused[attr] = rejection
           facts << { attribute_name: attr, source: source, value: claimed,
                      source_record_id: source_record_id,
                      status: :rejected, notes: rejection }
@@ -332,6 +340,7 @@ module Ingester
         if Traits.filled?(attr, old_value) && outranked_for?(attr, source)
           puts "[Ingester][Arbitration] keeping #{attr} (another source claims it at least as strongly, '#{source}' recorded as fact only)"
           @species.send("#{attr}=", old_value)
+          @refused[attr] = 'a stronger source already gives a value'
         end
 
         facts << { attribute_name: attr, source: source, value: claimed,

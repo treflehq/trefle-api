@@ -6,6 +6,7 @@ module Scopes
     extend ActiveSupport::Concern
 
     included do
+      scope :filter_by_id, ->(v) { where(id: v) }
       scope :filter_by_user_id, ->(v) { where(user_id: v) }
       scope :filter_by_record_id, ->(v) { where(record_id: v) }
       scope :filter_by_record_type, ->(v) { where(record_type: v) }

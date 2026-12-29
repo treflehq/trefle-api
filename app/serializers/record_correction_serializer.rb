@@ -8,6 +8,7 @@
 #  change_status    :integer          default("pending"), not null
 #  change_type      :integer          default("addition"), not null
 #  correction_json  :text
+#  decided_at       :datetime
 #  notes            :text
 #  record_type      :string
 #  review_comment   :text
@@ -30,8 +31,8 @@
 class RecordCorrectionSerializer < BaseSerializer
   attributes :record_type, :record_id, :user_id,
              :correction, :warning_type, :change_status,
-             :change_type, :accepted_by, :notes, :review_comment, :changes,
-             :created_at, :updated_at
+             :change_type, :source_type, :source_reference, :accepted_by, :notes, :review_comment, :changes,
+             :created_at, :updated_at, :decided_at
 
   def correction
     JSON.parse(object.correction_json) if object.correction_json

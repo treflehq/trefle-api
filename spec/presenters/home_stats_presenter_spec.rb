@@ -117,6 +117,18 @@ RSpec.describe HomeStatsPresenter do
       expect(activity[:contributors]).to eq(baseline[:contributors] + 1)
     end
 
+    it 'leaves out what automated accounts filed, and keeps the anonymous corrections' do
+      baseline = presenter.correction_activity
+      corrected(status: :accepted, created_at: 2.days.ago, user: create(:user, account_type: 'data'))
+      corrected(status: :pending, created_at: 2.days.ago, user: nil)
+
+      activity = presenter.correction_activity
+
+      expect(activity[:submitted]).to eq(baseline[:submitted] + 1)
+      expect(activity[:contributors]).to eq(baseline[:contributors])
+      expect(activity[:accepted]).to eq(baseline[:accepted] + 1)
+    end
+
     it 'counts the fields the accepted corrections set, the name excepted' do
       baseline = presenter.correction_activity[:fields_completed]
 

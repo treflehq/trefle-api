@@ -35,8 +35,13 @@ class RecordCorrection < ApplicationRecord
   scope :status, ->(s) { where(change_status: s) }
   # Filed by a person, through the site or the API: a correction carries no
   # warning_type, a report carries 'report'. The checks and audits always set
-  # their class name there.
-  scope :from_people, -> { where(warning_type: [nil, 'report']) }
+  # their class name there. The accounts automated agents file from
+  # (User::AUTOMATED_ACCOUNT_TYPE) are not people either; an anonymous
+  # correction is (hence the NULL, which a bare NOT IN would drop).
+  scope :from_people, lambda {
+    filed = where(warning_type: [nil, 'report'])
+    filed.where(user_id: nil).or(filed.where.not(user_id: User.automated.select(:id)))
+  }
   # Ex:- scope :active, -> {where(:active => true)}
 
   include Filterable
@@ -66,6 +71,8 @@ class RecordCorrection < ApplicationRecord
     self.decided_at = pending_change_status? ? nil : Time.current
   end
 
+  MAX_REVIEW_COMMENT_LENGTH = 2_000
+
   def self.report!(record:, user:, change_type: :update, notes: nil)
     rc = RecordCorrection.where(
       record: record,
@@ -80,34 +87,42 @@ class RecordCorrection < ApplicationRecord
     rc
   end
 
-  def accept!(user_id = nil)
+  # source: what the values are recorded under. 'community' says a person
+  # reviewed them (the admin); the API accepts under 'data'.
+  def accept!(user_id = nil, source: 'community')
     return unless pending_change_status?
     return unless record_type == 'Species'
     return accept_check!(user_id) if warning_type&.starts_with?('Checks::')
 
-    if deletion_change_type?
-      record.destroy!
-      update(
-        accepted_by: user_id,
-        change_status: :accepted
-      )
-    else
-      correction = JSON.parse(correction_json)
-      i = ::Ingester::Species.new(correction, species_id: record_id, source: 'community')
-      res = i.ingest!
-      if res[:valid]
-        update(
-          accepted_by: user_id,
-          change_status: :accepted
-        )
-      else
-        unable_to_accept!(res[:errors].join(', '))
-      end
-    end
+    return accept_deletion!(user_id) if deletion_change_type?
+    return unable_to_accept!('it carries no value to apply') if correction_json.blank?
+
+    refused = refused_values(source)
+    return unable_to_accept!(refused) if refused
+
+    res = ::Ingester::Species.new(JSON.parse(correction_json), species_id: record_id, source: source).ingest!
+    return unable_to_accept!(res[:errors].join(', ')) unless res[:valid]
+
+    update(accepted_by: user_id, change_status: :accepted)
   rescue ::Ingester::IngesterException, ActiveRecord::RecordInvalid => e
     # A correction the ingester refuses (a rename to a genus we do not hold,
     # a synonym that cannot be written) stays pending, with the reason.
     unable_to_accept!(e.message)
+  end
+
+  def accept_deletion!(user_id = nil)
+    record.destroy!
+    update(accepted_by: user_id, change_status: :accepted)
+  end
+
+  # A source other than 'community' can lose the arbitration on some values,
+  # which the ingester drops without an error. Such a correction would read
+  # "accepted" with part of it never written, so it is refused as a whole.
+  def refused_values(source)
+    return if source == 'community'
+
+    res = ::Ingester::Species.new(JSON.parse(correction_json), species_id: record_id, source: source, dry_run: true).ingest!
+    res[:refused].map {|attr, reason| "#{attr}: #{reason}" }.join(', ').presence
   end
 
   def unable_to_accept!(reason)

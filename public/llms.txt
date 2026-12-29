@@ -54,7 +54,9 @@ app call your backend, which calls Trefle with the account token.
     GET /distributions, /distributions/{id}, /distributions/{id}/species, /distributions/{id}/plants
                                      WGSRPD geographic zones (TDWG), by slug such as "fra" or "europe"
     GET /corrections, /corrections/{id}, /corrections/mine
-    POST /corrections/{record_type}/{record_id}   submit a data correction (reviewed by hand)
+    POST /corrections/{record_type}/{record_id}   submit a data correction (reviewed before it is applied)
+    PATCH /corrections/{id}          change your own correction while it is pending
+    POST /corrections/{id}/accept, /corrections/{id}/reject   decide a correction, with a comment (admins only)
     POST /species/{id}/report        report wrong data on a species, with a note
     GET /me                          the account the token belongs to
 

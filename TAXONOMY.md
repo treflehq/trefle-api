@@ -21,10 +21,11 @@ Everything else is a *data* source, not a taxonomic arbiter:
 
 In the ingester this is `sources.category_priority.core` in
 `config/traits.yml`: for author, year, bibliography, rank and status the order
-is community, then `powo` (WCVP), IPNI, WFO, GBIF, Tropicos, and a value written before
+is community, then `powo` (WCVP), `data` (corrections accepted through the API), IPNI, WFO, GBIF, Tropicos, and a value written before
 provenance existed ranks with GBIF: any of the three nomenclatural references
 may correct it, an aggregator alone may not. Data from WCVP is ingested under `powo`,
-never under `community`: `community` means a human reviewed it.
+never under `community`: `community` means a human reviewed it. A correction accepted
+through the API carries `data`, so it can never replace a name authorship WCVP gives.
 
 Two consequences worth stating:
 
