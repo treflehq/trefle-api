@@ -54,6 +54,46 @@ RSpec.describe 'Ingester source arbitration' do
     expect(species.reload.average_height_cm).to eq(180)
   end
 
+  # An ActiveFlag column is stored as a bitmask, which its setter does not take
+  # back: the value the arbitration kept used to be emptied instead.
+  describe 'on a multi-value field' do
+    def active_fact(attr, source)
+      species.species_facts.active_status.find_by(attribute_name: attr, source: source)
+    end
+
+    it 'keeps every flag when a weaker source loses' do
+      ingest({ flower_color: 'white|yellow' }, source: 'community')
+      ingest({ flower_color: 'red' }, source: 'try')
+
+      expect(species.reload.flower_color.to_a).to eq(%i[white yellow])
+      expect(active_fact('flower_color', 'try').value).to eq('red')
+    end
+
+    it 'keeps a value written before provenance' do
+      species.update!(bloom_months: %i[may jun], edible_part: %i[leaves], duration: %i[perennial])
+
+      ingest({ bloom_months: 'jul', edible_part: 'roots', duration: 'annual' }, source: 'pfaf')
+
+      species.reload
+      expect(species.bloom_months.to_a).to eq(%i[may jun])
+      expect(species.edible_part.to_a).to eq(%i[leaves])
+      expect(species.duration.to_a).to eq(%i[perennial])
+    end
+
+    # No flag field has a plausible range or a vocabulary today, so the reason
+    # is stubbed: a rejected value must not take the previous one with it.
+    it 'keeps every flag when the new value is rejected' do
+      ingest({ flower_color: 'white|yellow' }, source: 'try')
+      ingester = Ingester::Species.new({ flower_color: 'red' }, species_id: species.id, source: 'community')
+      allow(ingester).to receive(:rejection_reason).and_return('implausible')
+
+      ingester.ingest!
+
+      expect(species.reload.flower_color.to_a).to eq(%i[white yellow])
+      expect(species.species_facts.rejected_status.for_attribute('flower_color').pluck(:value)).to eq(['red'])
+    end
+  end
+
   it 'community corrections always win' do
     ingest({ source_powo: 'p1', average_height_value: 250, average_height_unit: 'cm' })
     ingest({ average_height_value: 260, average_height_unit: 'cm' }, source: 'community')

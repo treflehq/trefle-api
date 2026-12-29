@@ -329,7 +329,7 @@ module Ingester
 
         rejection = rejection_reason(attr, new_value)
         if rejection
-          @species.send("#{attr}=", old_value)
+          restore_value!(attr, old_value)
           @refused[attr] = rejection
           facts << { attribute_name: attr, source: source, value: claimed,
                      source_record_id: source_record_id,
@@ -339,7 +339,7 @@ module Ingester
 
         if Traits.filled?(attr, old_value) && outranked_for?(attr, source)
           puts "[Ingester][Arbitration] keeping #{attr} (another source claims it at least as strongly, '#{source}' recorded as fact only)"
-          @species.send("#{attr}=", old_value)
+          restore_value!(attr, old_value)
           @refused[attr] = 'a stronger source already gives a value'
         end
 
@@ -348,6 +348,14 @@ module Ingester
       end
 
       facts
+    end
+
+    # Puts the previous value back as `changes` gave it: the raw column value.
+    # An ActiveFlag setter takes flag names and reads the stored integer as "no
+    # flag", so going through it emptied the colours, months, durations and
+    # edible parts it was meant to protect.
+    def restore_value!(attr, old_value)
+      @species[attr] = old_value
     end
 
     # Only a *strictly stronger* source may overwrite a filled column. On a tie
