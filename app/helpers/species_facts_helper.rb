@@ -10,6 +10,7 @@ module SpeciesFactsHelper
 
   SOURCE_NAMES = {
     'community' => 'Community (reviewed)',
+    'data' => 'Correction with a reference (accepted through the API)',
     'legacy' => 'Earlier Trefle data',
     'merged_from_synonym' => 'Merged from a synonym record',
     'powo' => 'POWO / WCVP (Kew)',

@@ -1,7 +1,15 @@
 class Api::V1::RecordCorrectionsController < Api::ApiController
-  before_action :set_record, only: %i[create report update destroy]
+  before_action :set_record, only: %i[create]
+  before_action :set_record_correction, only: %i[update accept reject]
+  before_action :require_editor!, only: %i[update]
+  before_action :require_reviewer!, only: %i[accept reject]
+
+  # What the values accepted here are recorded under (config/traits.yml):
+  # 'community' is kept for what a person reviewed in the admin.
+  ACCEPTED_SOURCE = 'data'.freeze
 
   FILTERABLE_FIELDS = %w[
+    id
     user_id
     record_id
     record_type
@@ -14,6 +22,10 @@ class Api::V1::RecordCorrectionsController < Api::ApiController
   ].freeze
 
   ORDERABLE_FIELDS = %w[
+    id
+    created_at
+    updated_at
+    decided_at
     user_id
     record_id
     record_type
@@ -26,9 +38,9 @@ class Api::V1::RecordCorrectionsController < Api::ApiController
   ].freeze
 
   def index
+    # Paginated once, by #collection: a second pagy counted the page it was
+    # given, so `total` was the page size and page 2 answered 400.
     @collection = collection
-    @collection = @collection.order(created_at: :asc)
-    @pagy, @collection = pagy(@collection)
 
     links = collection_links(@collection, name: :record_corrections)
 
@@ -73,7 +85,100 @@ class Api::V1::RecordCorrectionsController < Api::ApiController
     end
   end
 
+  # Change a pending correction: its author or an admin. Only the keys sent
+  # change; `correction` is replaced as a whole.
+  def update
+    @record_correction.with_lock do
+      next render_already_decided unless @record_correction.pending_change_status?
+
+      revision = Corrections::ReviseRecordCorrection.call(
+        record_correction: @record_correction,
+        user: current_user,
+        correction: params[:correction]&.to_unsafe_hash,
+        attributes: params.permit(:notes, :source_type, :source_reference).to_h
+      )
+      next render_error(revision.messages, :unprocessable_entity) unless revision.success?
+
+      render_record_correction
+    end
+  end
+
+  def accept
+    decide do |correction|
+      reason = not_acceptable_reason(correction)
+      next render_error(reason, :unprocessable_entity) if reason
+
+      correction.accept!(current_user.id, source: ACCEPTED_SOURCE)
+      # accept! leaves a refused correction pending, with the reason as the
+      # last line of its notes.
+      next if correction.reload.accepted_change_status?
+
+      render_error(correction.notes.to_s.lines.last.to_s.strip, :unprocessable_entity)
+    end
+  end
+
+  def reject
+    decide(&:reject!)
+  end
+
   protected
+
+  # Runs the decision given as a block, then records the comment and renders
+  # the correction, unless the block rendered why it could not. The lock keeps
+  # two reviewers from deciding the same correction at once.
+  def decide
+    comment = params[:comment].to_s.strip.presence
+    max = RecordCorrection::MAX_REVIEW_COMMENT_LENGTH
+    return render_error("comment is too long (#{max} characters at most)", :unprocessable_entity) if comment && comment.length > max
+
+    @record_correction.with_lock do
+      next render_already_decided unless @record_correction.pending_change_status?
+
+      yield @record_correction
+      next if performed?
+
+      @record_correction.update!(review_comment: comment) if comment
+      render_record_correction
+    end
+  end
+
+  # Accepting a deletion or a Checks:: warning destroys or merges species
+  # records, which cannot be undone: those stay in the admin.
+  def not_acceptable_reason(correction)
+    return 'A deletion can only be accepted in the admin' if correction.deletion_change_type?
+    return "A #{correction.warning_type} warning can only be accepted in the admin" if correction.warning_type&.start_with?('Checks::')
+
+    "Corrections on #{correction.record_type} are not supported yet" unless correction.record.is_a?(::Species)
+  end
+
+  def render_already_decided
+    render_error("This correction is already #{@record_correction.change_status}", :conflict)
+  end
+
+  def render_record_correction
+    render json: Panko::Response.new({
+      data: RecordCorrectionSerializer.new.serialize(@record_correction),
+      meta: resource_metadata(@record_correction).merge(dataset_version_meta)
+    })
+  end
+
+  def set_record_correction
+    @record_correction = RecordCorrection.find(params[:id])
+  end
+
+  # A client-side JWT is handed to browsers, so it never edits nor decides,
+  # whoever claimed it.
+  def require_editor!
+    return if @jwt.nil? && (current_user.admin? || @record_correction.user_id == current_user.id)
+
+    render_error('Only the author of a correction or an admin can change it', :forbidden)
+  end
+
+  def require_reviewer!
+    return if @jwt.nil? && current_user.admin?
+
+    render_error('Only an admin can accept or reject a correction', :forbidden)
+  end
 
   def set_record
     @record = set_record_species || set_record_poly
@@ -111,19 +216,10 @@ class Api::V1::RecordCorrectionsController < Api::ApiController
     # @collection = @collection.preload(:plant, :genus, :synonyms)
 
     @collection = apply_filters(@collection, FILTERABLE_FIELDS)
-    @collection = apply_sort(@collection, ORDERABLE_FIELDS, default_sort: { updated_at: :desc })
+    @collection = apply_sort(@collection, ORDERABLE_FIELDS, default_sort: { updated_at: :desc, id: :desc })
 
     @pagy, @collection = pagy(@collection)
     @collection
-  end
-
-  def record_correction_params
-    params.permit(
-      :notes,
-      :change_type,
-      :source_type,
-      :source_reference
-    )
   end
 
 end

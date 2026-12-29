@@ -5,7 +5,6 @@ class Management::RecordCorrectionsController < Management::ManagementController
   has_scope :status, allow_blank: false
 
   PER_PAGE = [50, 100, 200].freeze
-  MAX_COMMENT_LENGTH = 2_000
 
   # GET /management/record_corrections
   # The review queue: filtered by status and check type, newest first.
@@ -101,7 +100,7 @@ class Management::RecordCorrectionsController < Management::ManagementController
   # single-row decision.
   def comment_for(correction, selection_comment = nil)
     comment = params.dig(:comments, correction.id.to_s).presence || selection_comment.presence
-    comment&.to_s&.strip&.first(MAX_COMMENT_LENGTH).presence
+    comment&.to_s&.strip&.first(RecordCorrection::MAX_REVIEW_COMMENT_LENGTH).presence
   end
 
   # Back to the filtered page the decision was taken from (same filters,

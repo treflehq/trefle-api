@@ -50,7 +50,10 @@ arbitration:
 
 sources:
   # Strongest first. Compared case-insensitively against foreign_sources.slug.
-  # "community" = human-reviewed corrections (RecordCorrection acceptance).
+  # "community" = corrections a person reviewed and accepted in the admin.
+  # "data" = corrections accepted through the API (POST /corrections/:id/accept),
+  # which automated reviewers use: a referenced value, but no person's verdict.
+  # It corrects any dataset, and never overwrites what a person reviewed.
   #
   # Unknown sources all share the lowest rank, so they tie with each other.
   # A tie never overwrites a filled column (see Ingester::Species#outranked_for?),
@@ -65,6 +68,7 @@ sources:
   # rank 11 under `wfo` at rank 9 for exactly that reason). Pinned by a spec.
   default_priority:
     - community
+    - data
     - iucn
     - try
     # Regional floras: measured, referenced, peer-reviewed. Authoritative for
@@ -110,10 +114,11 @@ sources:
   # default_priority. A value written before provenance ranks with gbif: below
   # the three nomenclatural references (WCVP, IPNI, WFO, which covers the
   # bryophytes WCVP leaves out), and tied with an automated aggregator, so a
-  # GBIF match alone never replaces it.
+  # GBIF match alone never replaces it. `data` sits right under WCVP, which
+  # stays the authority on names (TAXONOMY.md).
   category_priority:
     core:
-      order: [community, powo, ipni, wfo, gbif, tropicos]
+      order: [community, powo, data, ipni, wfo, gbif, tropicos]
       legacy_value_rank: gbif
 
 cross_field_rules:

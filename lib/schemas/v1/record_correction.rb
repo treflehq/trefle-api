@@ -16,17 +16,18 @@ module Schemas
       def self.schema
         Helpers.object_of({
           id: { type: :integer },
-          accepted_by: { type: :string, nullable: true },
+          accepted_by: { type: :integer, nullable: true, description: 'The id of the account that accepted the correction' },
           change_notes: { type: :string, nullable: true },
           change_status: { type: :string },
           change_type: { type: :string },
           correction: { type: :object, nullable: true },
-          created_at: { type: :string },
+          created_at: { type: :string }, decided_at: { type: :string, nullable: true, description: 'When the correction was accepted or rejected' },
           notes: { type: :string, nullable: true },
           record_id: { type: :integer, nullable: true },
           record_type: { type: :string },
           review_comment: { type: :string, nullable: true, description: 'Why the reviewer accepted or rejected the correction' },
-          updated_at: { type: :string },
+          source_reference: { type: :string, nullable: true, description: 'The url or the name of the source of the correction' },
+          source_type: { type: :string }, updated_at: { type: :string },
           user_id: { type: :integer },
           warning_type: { type: :string, nullable: true }
         }, extras: { required: %w[id user_id record_type updated_at created_at change_type change_status] })
