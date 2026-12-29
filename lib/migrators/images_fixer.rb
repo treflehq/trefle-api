@@ -1,6 +1,8 @@
 require 'httparty'
 
 module Migrators
+  # Weekly check of every image: puts its URL in its current form, drops the
+  # ones gone for good (see ImageUrlCheck) and picks another main image then.
   class ImagesFixer
 
     def self.run(species_id)
@@ -9,12 +11,11 @@ module Migrators
 
       return if sp.species_images.count.zero? && sp.main_image_url.nil?
 
-      unless sp.main_image_url.nil?
-        sp.main_image_url = sp.main_image_url.gsub('bs.floristic.org', 'bs.plantnet.org')
-        sp.main_image_url = HTTParty.get(uri_for(sp.main_image_url)).ok? ? uri_for(sp.main_image_url) : nil
-      end
+      # One request per URL: the main image is usually one of the images too.
+      checks = Hash.new {|known, url| known[url] = ImageUrlCheck.call(url) }
 
-      filter_species_images!(sp)
+      check_main_image!(sp, checks)
+      filter_species_images!(sp, checks)
 
       if sp.main_image_url.nil?
         candidate = sp.species_images.order(score: :desc)&.reload&.first&.image_url
@@ -23,15 +24,30 @@ module Migrators
       sp.save
     end
 
-    def self.filter_species_images!(sp)
+    def self.check_main_image!(sp, checks)
+      return if sp.main_image_url.nil?
+
+      url = current_url(sp.main_image_url)
+      case checks[url]
+      when :ok then sp.main_image_url = url
+      when :gone then sp.main_image_url = nil
+      end
+    end
+
+    def self.filter_species_images!(sp, checks)
       sp.species_images.each do |si|
-        si.image_url = si.image_url.gsub('bs.floristic.org', 'bs.plantnet.org')
-        if HTTParty.get(uri_for(si.image_url)).ok?
-          si.image_url = uri_for(si.image_url)
-        else
+        url = current_url(si.image_url)
+        case checks[url]
+        when :ok then si.image_url = url
+        when :gone
+          Rails.logger.info("[ImagesFixer] species #{sp.id}: dropping image #{si.id}, gone: #{url}")
           si.delete
         end
       end
+    end
+
+    def self.current_url(link)
+      uri_for(link.gsub('bs.floristic.org', 'bs.plantnet.org'))
     end
 
     def self.uri_for(link)
